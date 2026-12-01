@@ -1,0 +1,16 @@
+{
+  "name": "godfield-roguelike",
+  "version": "1.0.0",
+  "description": "《神界 God Field》靈感多人連線與 Roguelike 策略卡牌對戰網頁遊戲",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

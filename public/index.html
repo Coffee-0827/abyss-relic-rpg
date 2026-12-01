@@ -1,0 +1,1084 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<style id="fx-gpu-boost-css">
+  .fx-mode-smooth [class*="fx"],
+  .fx-mode-smooth [class*="vfx"],
+  .fx-mode-smooth [class*="particle"],
+  .fx-mode-smooth [class*="slash"],
+  .fx-mode-smooth [class*="dmg"],
+  .fx-mode-smooth [class*="float"],
+  .fx-mode-smooth [class*="confetti"],
+  .fx-mode-smooth [class*="firework"] {
+    filter: none !important;
+    box-shadow: none !important;
+    text-shadow: 0 1px 2px #000 !important;
+    will-change: transform, opacity;
+    transform: translateZ(0);
+    contain: layout paint;
+  }
+
+  body.fx-mode-off canvas {
+    display: none !important;
+  }
+  body.fx-mode-off [class*="fx"],
+  body.fx-mode-off [class*="vfx"],
+  body.fx-mode-off [class*="particle"],
+  body.fx-mode-off [class*="slash"],
+  body.fx-mode-off [class*="shake"],
+  body.fx-mode-off [class*="confetti"],
+  body.fx-mode-off [class*="firework"],
+  body.fx-mode-off [class*="flash"] {
+    display: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+</style>
+<script src="/js/fx-optimizer.js"></script>
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>深淵界域：聖遺物戰記 | Abyssal Relics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/aaa-polish.css">
+<style id="codex-grid-fix">
+  /* 鎖定能力辭典網格靠上排列，單排卡片不再垂直拉伸成長條型 */
+  #codexGrid,
+  #codex-grid,
+  .codex-grid,
+  .codex-list,
+  .codex-cards,
+  [id*="codex"] [class*="grid"],
+  [class*="codex"] [class*="grid"] {
+    align-content: start !important;
+    align-items: start !important;
+    grid-auto-rows: max-content !important;
+  }
+
+  .codex-item {
+    height: auto !important;
+    min-height: 185px !important;
+    max-height: 235px !important;
+    align-self: start !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+  }
+
+  .codex-item .codex-item-art,
+  .codex-item img {
+    height: 76px !important;
+    max-height: 76px !important;
+    flex-shrink: 0 !important;
+    object-fit: contain !important;
+  }
+</style>
+<style id="perf-boost-css">
+  /* 停用高耗能全域毛玻璃濾鏡，大幅提升低/中階顯卡與核顯流暢度 */
+  *, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  /* 隔離辭典與手牌排版計算範圍，防止單張卡片變動牽動全頁重排 */
+  .codex-item, .hand-card, .relic-card {
+    contain: layout style;
+  }
+</style>
+</head>
+<body>
+  <div class="abyss-world-bg"></div>
+  <div class="abyss-vignette"></div>
+
+  <!-- 頂部古銅探窟導覽列 -->
+  <header class="top-navbar">
+    <div class="brand-title">
+      <span class="relic-emblem">❖</span>
+      <h1>深淵界域：聖遺物戰記 <small>ABYSSAL RELICS</small></h1>
+    </div>
+    <div class="nav-actions">
+      <button id="btnOpenGuide" class="btn-parchment">📘 新手教冊</button>
+      <button id="btnOpenHistory" class="btn-parchment">📜 歷史戰況</button>
+      <button id="btnOpenCodex" class="btn-parchment">📖 能力辭典 (76)</button>
+      <span id="connectionStatus" class="status-pill">● 探窟協會已連線</span>
+    </div>
+  </header>
+
+  <div id="toastNotification" class="toast hidden"></div>
+
+  <!-- ==================== 鼠標懸停放大預覽浮動視窗 ==================== -->
+  <div id="cardHoverPreview" class="card-hover-preview hidden">
+    <div class="preview-header">
+      <span id="prevCategory" class="prev-cat">類別</span>
+      <span id="prevRarity" class="prev-rarity">普通</span>
+    </div>
+    <div id="prevArt" class="preview-art"></div>
+    <h3 id="prevName" class="preview-name">卡牌名稱</h3>
+    <div id="prevStats" class="preview-stats">威力 0 ｜ 💧 0</div>
+    <p id="prevDesc" class="preview-desc">詳細效果說明</p>
+    <div id="prevGlossary" class="preview-glossary"></div>
+  </div>
+
+  <!-- ==================== 小萌新新手教冊 Modal ==================== -->
+  <div id="guideModal" class="modal-backdrop hidden">
+    <div class="codex-window parchment-panel">
+      <div class="codex-header">
+        <div>
+          <h2>📘 探窟小萌新・全方位入門教冊</h2>
+          <p>1 分鐘快速掌握出牌疊加、機率暴擊、升級成長、野怪關卡與唯一聖遺物機制</p>
+        </div>
+        <button id="btnCloseGuide" class="btn-close-modal">✕ 關閉教冊</button>
+      </div>
+      <div class="guide-cards-grid">
+        <div class="guide-step-card">
+          <h4>1️⃣ 基本行動與「疊加連鎖出牌」</h4>
+          <p>輪到你的回合時，先點擊手牌中的<strong>【武器】或【魔法】</strong>作為主攻卡，接著可繼續點擊多張<strong>【疊加卡】</strong>進行威力累加或倍率放大（×1.5 / ×2），最後點擊上方對手頭像鎖定目標並按下「確認施放出牌」。若魔力不足，可按「深淵冥想」回 5 魔並重抽手牌。</p>
+        </div>
+        <div class="guide-step-card">
+          <h4>2️⃣ 四階稀有度與「🎲 機率判定卡」</h4>
+          <p>卡池分為 ⚪普通(65%)、🔵稀有(25%)、🟣史詩(8.5%)、🟡傳說(1.5%)。帶有<strong>「🎲 機率暴擊」</strong>標記的卡牌在打出時會進行機率檢定（白卡 35% → 藍卡 50% → 紫卡 65% → 金卡 80%），判定成功威力直接翻 1.8 倍！</p>
+        </div>
+        <div class="guide-step-card">
+          <h4>3️⃣ 升級成長系統（Lv.0 起步）與經驗流</h4>
+          <p>每位探窟者開局皆為 <strong>Lv.0</strong>。對敵人造成傷害、擊殺野怪或打出第 16 大類<strong>【深淵悟道經驗流】</strong>卡牌都能累積經驗值。每次升級都會永久提升<strong>生命上限（預設+20）與魔力上限（預設+5）</strong>，金幣數量不變。</p>
+        </div>
+        <div class="guide-step-card">
+          <h4>4️⃣ 野怪獎勵關卡 & 唯一聖遺物規則</h4>
+          <p>每經過指定回合（預設 10 回合），所有玩家會各自遭遇限時 3 回合的<strong>【PVE 野怪首領】</strong>（隨回合數血量越來越厚）。擊殺野怪可獲得海量經驗！此外，<strong>【聖遺物卡】</strong>平時刷新率僅 <strong>2.5%</strong>，但在野怪關卡期間暴增至 <strong>25%</strong>；打出後會常駐在右上角，且<strong>全場唯一不會重複刷新，唯有持有者死亡才會重新回到卡池</strong>！</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 歷史戰況查看 Modal ==================== -->
+  <div id="historyModal" class="modal-backdrop hidden">
+    <div class="codex-window parchment-panel">
+      <div class="codex-header">
+        <div>
+          <h2>📜 完整歷史戰況與回合時間軸</h2>
+          <p>檢視每回合出牌疊加、升級突破、守護神顯聖、野怪關卡與聖遺物動向</p>
+        </div>
+        <button id="btnCloseHistory" class="btn-close-modal">✕ 關閉</button>
+      </div>
+      <div class="history-filter-tabs" id="historyFilterTabs">
+        <button data-cat="ALL" class="active">全部紀錄</button>
+        <button data-cat="combo">⚔️ 攻擊與暴擊</button>
+        <button data-cat="level">⬆️ 升級與經驗</button>
+        <button data-cat="pve">👹 野怪關卡</button>
+        <button data-cat="relic">🏺 唯一聖遺物</button>
+        <button data-cat="god">✨ 守護神</button>
+      </div>
+      <div id="fullHistoryList" class="full-history-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 深淵能力辭典 Modal（16 大類 × 512 張 + 唯一聖遺物） ==================== -->
+  <div id="codexModal" class="modal-backdrop hidden">
+    <div class="codex-window parchment-panel">
+      <div class="codex-header">
+        <div>
+          <h2>📖 深淵 9 大流派圖鑑與唯一聖遺物辭典</h2>
+          <p>一般卡牌：⚪65% ｜ 🔵25% ｜ 🟣8.5% ｜ 🟡1.5% ‖ 🏺 唯一聖遺物：平時 2.5% / 野怪關卡 25%</p>
+        </div>
+        <button id="btnCloseCodex" class="btn-close-modal">✕ 關閉辭典</button>
+      </div>
+      <div id="codexGlossaryBar" class="glossary-bar"></div>
+      <div class="codex-filters-3">
+        <select id="codexCategoryFilter" class="parchment-select">
+          <option value="ALL">全部 9 大核心流派 (82 張)</option>
+          <option value="RELIC">🏺 獨立唯一聖遺物卡池 (8 件)</option>
+        </select>
+        <select id="codexRarityFilter" class="parchment-select">
+          <option value="ALL">全部稀有度等級</option>
+          <option value="N">⚪ 普通 (N - 65%)</option>
+          <option value="R">🔵 稀有 (R - 25%)</option>
+          <option value="SR">🟣 史詩 (SR - 8.5%)</option>
+          <option value="SSR">🟡 傳說 (SSR - 1.5%)</option>
+        </select>
+        <input type="text" id="codexSearchInput" class="parchment-input" placeholder="搜尋卡牌名稱、經驗流或機率關鍵字..." />
+      </div>
+      <div id="codexGrid" class="codex-grid"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 畫面 1：探窟者與七宗罪守護神選擇入口 ==================== -->
+  <main id="screenEntry" class="screen active">
+    <div class="entry-wide-card parchment-panel">
+      <div class="entry-header">
+        <span class="abyss-crest">深界探窟協會・七宗罪契約試煉</span>
+        <h2>踏入奈落深淵</h2>
+        <p>Lv.0 起步成長、挑戰隨回合進化的深淵野怪、爭奪全場唯一聖遺物！</p>
+      </div>
+
+      <div class="entry-two-cols">
+        <div>
+          <label class="field-label">1. 選擇咒術探窟者形象</label>
+          <div class="character-grid" id="avatarSelector"></div>
+          <div class="input-block">
+            <label for="playerNameInput">探窟者名號</label>
+            <input type="text" id="playerNameInput" class="parchment-input" maxlength="12" value="五條悟" />
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label">2. 締結七宗罪守護神契約（平衡微幅輔助）</label>
+          <div class="gods-grid" id="entryGodSelector"></div>
+        </div>
+      </div>
+
+      <div class="entry-buttons">
+        <button id="btnCreateRoom" class="btn-brass-primary">⚔️ 建立探窟集結房間</button>
+        <div class="ornament-divider"><span>或輸入暗號加入隊伍</span></div>
+        <div class="join-row">
+          <input type="text" id="roomCodeInput" class="parchment-input code-input" maxlength="4" placeholder="4 碼房號" />
+          <button id="btnJoinRoom" class="btn-parchment">加入房間</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 畫面 2：多人集結大廳（含初始數值、升級成長與野怪週期設定） ==================== -->
+  <main id="screenLobby" class="screen hidden">
+    <div class="lobby-layout">
+      <section class="lobby-roster parchment-panel">
+        <div class="lobby-top">
+          <div>
+            <span class="mini-label">集結暗號（點擊複製）</span>
+            <h2 id="displayRoomCode" class="room-code-text">----</h2>
+          </div>
+          <div class="count-tag">
+            參戰人數：<span id="currentPlayerCount">1</span> / <span id="maxPlayerCountDisplay">4</span>
+          </div>
+        </div>
+        <div id="participantList" class="participant-grid"></div>
+        <div id="hostAiControls" class="ai-control-row">
+          <button id="btnAddAI" class="btn-parchment">🤖 召喚咒術 AI 對手</button>
+          <span class="sub-hint">所有參戰者皆從 Lv.0 開始累積經驗成長</span>
+        </div>
+      </section>
+
+      <aside class="lobby-rules parchment-panel">
+        <h3>🧭 探窟與成長規則設定</h3>
+        <div class="rule-group">
+          <label>對戰陣營模式</label>
+          <div class="mode-tabs" id="modeControl">
+            <button data-value="FFA" class="active">個人混戰 (FFA)</button>
+            <button data-value="TEAM">團隊陣營戰</button>
+          </div>
+        </div>
+        <div class="rule-grid-2">
+          <div class="rule-group">
+            <label>最大人數</label>
+            <select id="selectMaxPlayers" class="parchment-select">
+              <option value="2">2 人</option>
+              <option value="3">3 人</option>
+              <option value="4" selected>4 人</option>
+              <option value="5">5 人</option>
+              <option value="6">6 人</option>
+            </select>
+          </div>
+          <div class="rule-group">
+            <label>👹 野怪獎勵關卡週期</label>
+            <select id="selectPveInterval" class="parchment-select">
+              <option value="5">每 5 回合</option>
+              <option value="10" selected>每 10 回合</option>
+              <option value="15">每 15 回合</option>
+              <option value="20">每 20 回合</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="rule-grid-3">
+          <div class="rule-group">
+            <label>初始生命 (HP)</label>
+            <input type="number" id="inputInitHp" class="parchment-input" value="100" min="50" max="500" step="10" />
+          </div>
+          <div class="rule-group">
+            <label>初始魔力 (MP)</label>
+            <input type="number" id="inputInitMp" class="parchment-input" value="15" min="10" max="200" step="5" />
+          </div>
+          <div class="rule-group">
+            <label>初始金幣</label>
+            <input type="number" id="inputInitGold" class="parchment-input" value="20" min="0" max="500" step="5" />
+          </div>
+        </div>
+
+        <div class="rule-grid-2">
+          <div class="rule-group">
+            <label>每次升等 HP 成長</label>
+            <input type="number" id="inputLvHpGain" class="parchment-input" value="20" min="5" max="100" step="5" />
+          </div>
+          <div class="rule-group">
+            <label>每次升等 MP 成長</label>
+            <input type="number" id="inputLvMpGain" class="parchment-input" value="5" min="1" max="50" step="1" />
+          </div>
+        </div>
+
+        <div class="lobby-actions">
+          <button id="btnStartGame" class="btn-brass-primary">🔥 啟程下潛開戰</button>
+          <p id="waitingHostText" class="waiting-note hidden">等待隊長確認規則並開始對戰...</p>
+          <button id="btnLeaveRoom" class="btn-ghost-red">撤退離開房間</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ==================== 畫面 3：深淵對戰競技場 ==================== -->
+  <main id="screenArena" class="screen hidden">
+    <div class="arena-shell">
+      <div class="arena-left-field">
+        <div class="arena-top-bar">
+          <section id="arenaOpponentsBar" class="opponents-strip"></section>
+          <aside class="relic-corner-box parchment-panel">
+            <div class="relic-corner-title">🏺 已裝備唯一聖遺物 & 守護神</div>
+            <div id="myGuardianBadge" class="my-guardian-chip"></div>
+            <div id="myRelicsList" class="my-relics-icons"></div>
+          </aside>
+        </div>
+
+        <section class="arena-altar parchment-panel">
+          <div class="altar-status-bar">
+            <span id="arenaRoundText" class="round-badge">第 1 回合</span>
+            <span id="arenaTurnOwner" class="turn-title">等待行動...</span>
+          </div>
+
+          <div id="pveBossBanner" class="pve-boss-banner hidden"></div>
+          <div id="comboDisplayZone" class="combo-stage"></div>
+          <div id="actionControlsBar" class="altar-actions"></div>
+        </section>
+
+        <section class="my-hand-dock parchment-panel">
+          <div id="localPlayerStats" class="my-vitals"></div>
+          <div id="localPlayerHand" class="hand-cards-row"></div>
+        </section>
+      </div>
+
+      <aside class="battle-chronicle parchment-panel">
+        <div class="chronicle-header">
+          <h4>📜 即時戰況</h4>
+          <button onclick="openHistoryModal()" class="btn-mini-history">完整回顧</button>
+        </div>
+        <div id="battleLogList" class="chronicle-list"></div>
+      </aside>
+    </div>
+  </main>
+
+    <div id="vfxOverlay" class="vfx-stage-overlay"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/phase3-systems.js"></script>
+  <script>
+    // ==================== 深淵戰鬥視覺特效與 Web Audio 音效引擎 ====================
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playBattleSfx(type = 'slash') {
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'slash' || type === 'damage') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.28);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'heal' || type === 'relic') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.35);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.36);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        } else {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.2);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        }
+      } catch (e) {}
+    }
+
+    function triggerBattleVfx({ text, theme = 'fire', shake = true, sfx = 'slash' }) {
+      playBattleSfx(sfx);
+      if (shake) {
+        document.body.classList.remove('screen-shake');
+        void document.body.offsetWidth;
+        document.body.classList.add('screen-shake');
+      }
+      const overlay = document.getElementById('vfxOverlay');
+      if (!overlay) return;
+
+      const wave = document.createElement('div');
+      wave.className = `vfx-shockwave ${theme}`;
+      overlay.appendChild(wave);
+
+      if (sfx === 'slash' || sfx === 'damage') {
+        const slash = document.createElement('div');
+        slash.className = 'vfx-slash-blade';
+        overlay.appendChild(slash);
+        setTimeout(() => slash.remove(), 600);
+      }
+
+      if (text) {
+        const banner = document.createElement('div');
+        banner.className = `vfx-floating-banner ${theme === 'heal' ? 'heal' : theme === 'ice' ? 'shield' : ''}`;
+        banner.textContent = text;
+        overlay.appendChild(banner);
+        setTimeout(() => banner.remove(), 1300);
+      }
+
+      setTimeout(() => wave.remove(), 700);
+    }
+    const socket = io();
+
+    const CHARACTER_LIST = [
+      { id: 'gojo', name: '五條悟', title: '現代最強術師', url: '/assets/gojo.jpg' },
+      { id: 'toji', name: '伏黑甚爾', title: '天與暴君', url: '/assets/toji.png' },
+      { id: 'yuta', name: '乙骨憂太', title: '純愛特級術師', url: '/assets/yuta.jpg' },
+      { id: 'nanami', name: '七海建人', title: '十劃咒法師', url: '/assets/nanami.png' },
+      { id: 'yuji', name: '虎杖悠仁', title: '黑閃繼承者', url: '/assets/yuji.png' },
+      { id: 'sukuna', name: '兩面宿儺', title: '詛咒之王', url: '/assets/sukuna.png' }
+    ];
+
+    let selectedAvatar = CHARACTER_LIST[0].url;
+    let selectedGuardianId = 'GLUTTONY';
+    let currentRoom = null;
+    let myId = null;
+    let selectedCardUids = [];
+    let selectedTargetId = null;
+    let historyFilter = 'ALL';
+
+    let codexData = { categories: [], glossary: {}, cards: [], gods: [], relics: [] };
+
+    fetch('/api/codex')
+      .then(res => res.json())
+      .then(data => {
+        codexData = data;
+        initCodexUI();
+        initGodSelector();
+      });
+
+    function initGodSelector() {
+      const container = document.getElementById('entryGodSelector');
+      container.innerHTML = codexData.gods.map((g, idx) => `
+        <div class="god-choice ${idx === 0 ? 'selected' : ''}" data-id="${g.id}" title="${g.desc}">
+          <img src="${g.image}" alt="${g.sin}" />
+          <div class="god-info">
+            <div class="god-sin">${g.sin}</div>
+            <div class="god-short">${g.shortDesc}</div>
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('.god-choice').forEach(el => {
+        el.onclick = () => {
+          container.querySelectorAll('.god-choice').forEach(x => x.classList.remove('selected'));
+          el.classList.add('selected');
+          selectedGuardianId = el.dataset.id;
+        };
+      });
+    }
+
+    function initCodexUI() {
+      const catSelect = document.getElementById('codexCategoryFilter');
+      codexData.categories.forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat.id;
+        opt.textContent = `${cat.name} (16張)`;
+        catSelect.appendChild(opt);
+      });
+
+      const glossaryBar = document.getElementById('codexGlossaryBar');
+      glossaryBar.innerHTML = Object.values(codexData.glossary).map(g =>
+        `<span class="glossary-chip" title="${g.desc}">${g.tag}</span>`
+      ).join('');
+
+      renderCodexCards();
+    }
+
+    function renderCodexCards() {
+      const catFilter = document.getElementById('codexCategoryFilter').value;
+      const rarityFilter = document.getElementById('codexRarityFilter').value;
+      const keyword = document.getElementById('codexSearchInput').value.trim().toLowerCase();
+      const grid = document.getElementById('codexGrid');
+
+      let sourceList = codexData.cards;
+      if (catFilter === 'RELIC') {
+        sourceList = codexData.relics.map(r => ({
+          ...r,
+          rarity: 'SSR',
+          rarityName: '唯一聖遺物',
+          shortTag: `${r.icon} 唯一常駐`
+        }));
+      }
+
+      const filtered = sourceList.filter(c => {
+        const matchCat = catFilter === 'ALL' || catFilter === 'RELIC' || c.categoryId === catFilter;
+        const matchRar = rarityFilter === 'ALL' || c.rarity === rarityFilter;
+        const matchKey = !keyword || c.name.toLowerCase().includes(keyword) || c.desc.toLowerCase().includes(keyword);
+        return matchCat && matchRar && matchKey;
+      });
+
+      grid.innerHTML = filtered.slice(0, 120).map(c => `
+        <div class="codex-item rarity-${(c.rarity || 'ssr').toLowerCase()}" onmouseenter="showCardPreviewByObj(${JSON.stringify(c).replace(/"/g, '&quot;')})" onmouseleave="hideCardPreview()">
+          <div class="codex-item-top">
+            <span class="rarity-pill-${(c.rarity || 'ssr').toLowerCase()}">${c.rarityName || c.rarity}</span>
+            <span class="c-mp">💧${c.costMP}</span>
+          </div>
+          <div class="codex-item-art" style="background-image:url('${c.image}')"></div>
+          <div class="codex-item-name">${c.name}</div>
+          <div class="codex-item-tag">${c.shortTag}</div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('codexCategoryFilter').onchange = renderCodexCards;
+    document.getElementById('codexRarityFilter').onchange = renderCodexCards;
+    document.getElementById('codexSearchInput').oninput = renderCodexCards;
+    document.getElementById('btnOpenCodex').onclick = () => document.getElementById('codexModal').classList.remove('hidden');
+    document.getElementById('btnCloseCodex').onclick = () => document.getElementById('codexModal').classList.add('hidden');
+
+    document.getElementById('btnOpenGuide').onclick = () => document.getElementById('guideModal').classList.remove('hidden');
+    document.getElementById('btnCloseGuide').onclick = () => document.getElementById('guideModal').classList.add('hidden');
+
+    window.openHistoryModal = () => {
+      document.getElementById('historyModal').classList.remove('hidden');
+      renderFullHistory();
+    };
+    document.getElementById('btnOpenHistory').onclick = window.openHistoryModal;
+    document.getElementById('btnCloseHistory').onclick = () => document.getElementById('historyModal').classList.add('hidden');
+
+    document.querySelectorAll('#historyFilterTabs button').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('#historyFilterTabs button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        historyFilter = btn.dataset.cat;
+        renderFullHistory();
+      };
+    });
+
+    function renderFullHistory() {
+      const listEl = document.getElementById('fullHistoryList');
+      const logs = currentRoom?.battleLogs || [];
+      const filtered = historyFilter === 'ALL' ? logs : logs.filter(l => l.category === historyFilter);
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<p class="altar-guide">目前尚無此分類的戰況紀錄。</p>';
+        return;
+      }
+      listEl.innerHTML = filtered.map(l => `
+        <div class="history-row log-${l.category}">
+          <span class="h-round">第 ${l.round} 回合</span>
+          <span class="h-time">${l.time}</span>
+          <span class="h-msg">${l.message}</span>
+        </div>
+      `).join('');
+    }
+
+    window.showCardPreviewByUid = (uid) => {
+      const me = getMyPlayer();
+      const card = me?.hand.find(c => c.uid === uid);
+      if (card) showCardPreviewByObj(card);
+    };
+
+    window.showCardPreviewByObj = (card) => {
+      const box = document.getElementById('cardHoverPreview');
+      document.getElementById('prevCategory').textContent = `${translateType(card.type)} ｜ ${card.categoryName || ''}`;
+      const rarEl = document.getElementById('prevRarity');
+      rarEl.textContent = `${card.rarityName || '普通'} (${card.rarity || 'N'})`;
+      rarEl.className = `prev-rarity rarity-pill-${(card.rarity || 'n').toLowerCase()}`;
+      document.getElementById('prevArt').style.backgroundImage = `url('${card.image}')`;
+      document.getElementById('prevName').textContent = card.name;
+      document.getElementById('prevStats').textContent = card.isRelicCard
+        ? `唯一常駐聖遺物 ｜ 💧 消耗 ${card.costMP} MP 裝備至右上角`
+        : `${card.mult > 1 ? `疊加倍率：× ${card.mult} 倍` : `攻擊力：${(card.atk ?? 0)} 點`} ｜ 💧 消耗 ${card.costMP} MP`;
+      document.getElementById('prevDesc').textContent = card.desc;
+
+      const term = codexData.glossary?.[card.effect];
+      document.getElementById('prevGlossary').innerHTML = term
+        ? `<strong>${term.tag}</strong>：${term.desc}`
+        : `<span>標籤：${card.shortTag}</span>`;
+
+      box.classList.remove('hidden');
+    };
+
+    window.hideCardPreview = () => document.getElementById('cardHoverPreview').classList.add('hidden');
+
+    const avatarSelector = document.getElementById('avatarSelector');
+    CHARACTER_LIST.forEach((char, idx) => {
+      const card = document.createElement('div');
+      card.className = 'char-choice' + (idx === 0 ? ' selected' : '');
+      card.innerHTML = `
+        <img src="${char.url}" alt="${char.name}" />
+        <div class="char-name">${char.name}</div>
+        <div class="char-title">${char.title}</div>
+      `;
+      card.onclick = () => {
+        document.querySelectorAll('.char-choice').forEach(el => el.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedAvatar = char.url;
+        document.getElementById('playerNameInput').value = char.name;
+      };
+      avatarSelector.appendChild(card);
+    });
+
+    function showScreen(screenId) {
+      document.querySelectorAll('.screen').forEach(s => {
+        s.classList.add('hidden');
+        s.classList.remove('active');
+      });
+      const target = document.getElementById(screenId);
+      target.classList.remove('hidden');
+      target.classList.add('active');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotification');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    document.getElementById('btnCreateRoom').onclick = () => {
+      socket.emit('createRoom', {
+        playerName: document.getElementById('playerNameInput').value,
+        avatar: selectedAvatar,
+        guardianId: selectedGuardianId
+      });
+    };
+    document.getElementById('btnJoinRoom').onclick = () => {
+      const roomCode = document.getElementById('roomCodeInput').value;
+      if (!roomCode) return showToast('請輸入 4 碼房間暗號！');
+      socket.emit('joinRoom', {
+        roomCode,
+        playerName: document.getElementById('playerNameInput').value,
+        avatar: selectedAvatar,
+        guardianId: selectedGuardianId
+      });
+    };
+    document.getElementById('displayRoomCode').onclick = () => {
+      if (!currentRoom) return;
+      navigator.clipboard.writeText(currentRoom.code);
+      showToast(`已複製集結暗號：${currentRoom.code}`);
+    };
+    document.getElementById('btnAddAI').onclick = () => socket.emit('addAI');
+    document.getElementById('btnStartGame').onclick = () => socket.emit('startGame');
+    document.getElementById('btnLeaveRoom').onclick = () => location.reload();
+
+    document.querySelectorAll('#modeControl button').forEach(btn => {
+      btn.onclick = () => { if (currentRoom?.hostId === myId) socket.emit('updateSettings', { mode: btn.dataset.value }); };
+    });
+    document.getElementById('selectMaxPlayers').onchange = (e) => socket.emit('updateSettings', { maxPlayers: Number(e.target.value) });
+    document.getElementById('selectPveInterval').onchange = (e) => socket.emit('updateSettings', { pveInterval: Number(e.target.value) });
+    document.getElementById('inputInitHp').onchange = (e) => socket.emit('updateSettings', { initHp: Number(e.target.value) });
+    document.getElementById('inputInitMp').onchange = (e) => socket.emit('updateSettings', { initMp: Number(e.target.value) });
+    document.getElementById('inputInitGold').onchange = (e) => socket.emit('updateSettings', { initGold: Number(e.target.value) });
+    document.getElementById('inputLvHpGain').onchange = (e) => socket.emit('updateSettings', { lvHpGain: Number(e.target.value) });
+    document.getElementById('inputLvMpGain').onchange = (e) => socket.emit('updateSettings', { lvMpGain: Number(e.target.value) });
+
+    window.changeTeam = (targetId, team) => socket.emit('switchTeam', { targetId, team });
+    window.kickPlayer = (targetId) => socket.emit('removeParticipant', targetId);
+
+    function renderLobby(room) {
+      currentRoom = room;
+      const isHost = room.hostId === myId;
+      document.getElementById('displayRoomCode').textContent = room.code;
+      document.getElementById('currentPlayerCount').textContent = room.players.length;
+      document.getElementById('maxPlayerCountDisplay').textContent = room.settings.maxPlayers;
+
+      document.querySelectorAll('#modeControl button').forEach(b => {
+        b.classList.toggle('active', b.dataset.value === room.settings.mode);
+        b.disabled = !isHost;
+      });
+      const setInputState = (id, val) => {
+        const el = document.getElementById(id);
+        el.value = val;
+        el.disabled = !isHost;
+      };
+      setInputState('selectMaxPlayers', room.settings.maxPlayers);
+      setInputState('selectPveInterval', room.settings.pveInterval || 10);
+      setInputState('inputInitHp', room.settings.initHp || 100);
+      setInputState('inputInitMp', room.settings.initMp || 30);
+      setInputState('inputInitGold', room.settings.initGold ?? 20);
+      setInputState('inputLvHpGain', room.settings.lvHpGain || 20);
+      setInputState('inputLvMpGain', room.settings.lvMpGain || 5);
+
+      document.getElementById('hostAiControls').style.display = isHost ? 'flex' : 'none';
+      document.getElementById('btnStartGame').style.display = isHost ? 'block' : 'none';
+      document.getElementById('waitingHostText').classList.toggle('hidden', isHost);
+
+      const listEl = document.getElementById('participantList');
+      listEl.innerHTML = '';
+      room.players.forEach(p => {
+        const card = document.createElement('div');
+        card.className = `participant-card team-${p.team.toLowerCase()}`;
+        const teamBadge = room.settings.mode === 'TEAM'
+          ? `<select class="parchment-select mini-sel" onchange="changeTeam('${p.id}', this.value)" ${(!isHost && p.id !== myId) ? 'disabled' : ''}>
+               <option value="RED" ${p.team === 'RED' ? 'selected' : ''}>🔴 赤紅陣營</option>
+               <option value="BLUE" ${p.team === 'BLUE' ? 'selected' : ''}>🔵 蒼藍陣營</option>
+               ${room.settings.maxPlayers === 6 ? `<option value="GREEN" ${p.team === 'GREEN' ? 'selected' : ''}>🟢 翡翠陣營</option>` : ''}
+             </select>`
+          : `<span class="ffa-tag">⚔️ Lv.0 探窟者</span>`;
+        const kickBtn = (isHost && p.id !== myId) ? `<button class="btn-kick" onclick="kickPlayer('${p.id}')">✕</button>` : '';
+        card.innerHTML = `
+          ${kickBtn}
+          <img src="${p.avatar}" class="p-avatar" />
+          <div class="p-info">
+            <div class="p-name">${p.name} ${p.id === room.hostId ? '<span class="host-tag">隊長</span>' : ''}</div>
+            <div class="p-god-tag">✨ 守護神：${p.guardian?.sin || '暴食之神'}</div>
+            <div class="p-meta">${teamBadge}</div>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    function getMyPlayer() {
+      return currentRoom?.players.find(p => p.id === myId);
+    }
+
+    function previewComboStats(cards) {
+      if (cards.length === 0) return null;
+      const main = cards[0];
+      let power = main.power || 0;
+      let mp = main.costMP || 0;
+      for (let i = 1; i < cards.length; i++) {
+        const sc = cards[i];
+        mp += sc.costMP || 0;
+        power += sc.power || 0;
+        if (sc.mult && sc.mult > 1) power = Math.round(power * sc.mult);
+      }
+      return { power: Math.round(power), mp };
+    }
+
+    window.toggleSelectCard = (uid) => {
+      const me = getMyPlayer();
+      if (!me || !me.isAlive) return;
+
+      const activePlayer = currentRoom.players[currentRoom.turnIndex];
+      const isMyTurn = currentRoom.phase === 'ACTION' && activePlayer.id === myId;
+      const isDefending = currentRoom.phase === 'DEFENSE' && currentRoom.pendingAttack?.targetId === myId;
+
+      if (!isMyTurn && !isDefending) return showToast('目前並非你的行動或防禦時機！');
+
+      const card = me.hand.find(c => c.uid === uid);
+      if (!card) return;
+
+      const existingIdx = selectedCardUids.indexOf(uid);
+      if (existingIdx !== -1) {
+        if (existingIdx === 0) selectedCardUids = [];
+        else selectedCardUids.splice(existingIdx, 1);
+        renderArena();
+        return;
+      }
+
+      if (isDefending) {
+        if (card.type !== 'ARMOR') return showToast('防禦階段僅能打出【防具】卡牌！');
+        if (selectedCardUids.length > 0) {
+          const firstCard = me.hand.find(c => c.uid === selectedCardUids[0]);
+          if (!firstCard.stackable || !card.stackable) selectedCardUids = [uid];
+          else selectedCardUids.push(uid);
+        } else {
+          selectedCardUids.push(uid);
+        }
+        renderArena();
+        return;
+      }
+
+      if (selectedCardUids.length === 0) {
+        if (card.type === 'STACK') return showToast('請先點選一張【武器】或【魔法】作為主攻卡，再疊加強化！');
+        if (card.type === 'ARMOR') return showToast('防具卡僅能在被攻擊時打出！');
+        selectedCardUids.push(uid);
+
+        if (card.isRelicCard || card.type === 'EXP' || card.type === 'HEAL') {
+          selectedTargetId = myId;
+        } else if (me.pveEncounter && (card.type === 'WEAPON' || card.type === 'MAGIC')) {
+          selectedTargetId = 'PVE_BOSS';
+        } else {
+          const defaultEnemy = currentRoom.players.find(p =>
+            p.isAlive && p.id !== myId && (currentRoom.settings.mode === 'FFA' || p.team !== me.team)
+          );
+          if (defaultEnemy) selectedTargetId = defaultEnemy.id;
+        }
+      } else {
+        const mainCard = me.hand.find(c => c.uid === selectedCardUids[0]);
+        if ((mainCard.type === 'WEAPON' || mainCard.type === 'MAGIC') && card.type === 'STACK') {
+          selectedCardUids.push(uid);
+        } else {
+          if (card.type === 'STACK' || card.type === 'ARMOR') return showToast('此卡牌無法作為主攻卡！');
+          selectedCardUids = [uid];
+        }
+      }
+      renderArena();
+    };
+
+    window.selectTargetPlayer = (targetId) => {
+      selectedTargetId = targetId;
+      renderArena();
+    };
+
+    window.confirmPlayCombo = () => {
+      if (selectedCardUids.length === 0) return;
+      socket.emit('playCombo', { cardUids: selectedCardUids, targetId: selectedTargetId });
+      selectedCardUids = [];
+      hideCardPreview();
+    };
+
+    window.confirmDefense = () => {
+      socket.emit('submitDefense', { cardUids: selectedCardUids });
+      selectedCardUids = [];
+      hideCardPreview();
+    };
+
+    window.triggerMeditate = () => {
+      selectedCardUids = [];
+      socket.emit('meditateTurn');
+    };
+
+    function renderArena() {
+      const room = currentRoom;
+      if (!room) return;
+      const me = getMyPlayer();
+      const activePlayer = room.players[room.turnIndex];
+      const isMyTurn = room.phase === 'ACTION' && activePlayer.id === myId;
+      const isDefending = room.phase === 'DEFENSE' && room.pendingAttack?.targetId === myId;
+
+      const pveInterval = room.settings.pveInterval || 10;
+      const nextPveRound = Math.ceil(room.round / pveInterval) * pveInterval + 1;
+      document.getElementById('arenaRoundText').textContent = `第 ${room.round} 回合（下次野怪：第 ${nextPveRound} 回合）`;
+      document.getElementById('arenaTurnOwner').textContent = room.phase === 'DEFENSE'
+        ? `🛡️ 防禦回應：【${room.pendingAttack.targetName}】正在展開防禦...`
+        : `⚔️ 行動回合：輪到【${activePlayer.name} (Lv.${activePlayer.level})】`;
+
+      // 1. 右上角獨立常駐聖遺物 & 守護神欄
+      if (me) {
+        const g = me.guardian;
+        document.getElementById('myGuardianBadge').innerHTML = g
+          ? `<img src="${g.image}" /><div><strong>${g.sin}</strong><small>${g.shortDesc}</small></div>`
+          : '';
+
+        const relicsBox = document.getElementById('myRelicsList');
+        if (me.relics && me.relics.length > 0) {
+          relicsBox.innerHTML = me.relics.map(r => `
+            <div class="relic-slot-icon" title="${r.name}：${r.desc}">
+              <span>${r.icon}</span>
+              <small>${r.name.slice(0, 4)}</small>
+            </div>
+          `).join('');
+        } else {
+          relicsBox.innerHTML = `<span class="no-relic-hint">尚無聖遺物（抽到聖遺物卡並打出即可常駐於此）</span>`;
+        }
+      }
+
+      // 2. 參戰玩家捲軸（含等級 Lv 標籤）
+      const oppBar = document.getElementById('arenaOpponentsBar');
+      oppBar.innerHTML = room.players.map(p => {
+        const isSelectedTarget = p.id === selectedTargetId;
+        const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+        const statusBadges = p.statusEffects.map(s => s === 'BURN' ? '🔥' : s === 'POISON' ? '☠️' : '❄️').join('');
+        const teamTag = room.settings.mode === 'TEAM' ? (p.team === 'RED' ? '🔴' : p.team === 'BLUE' ? '🔵' : '🟢') : '';
+
+        return `
+          <div onclick="selectTargetPlayer('${p.id}')"
+               class="opp-scroll-card team-${p.team.toLowerCase()} ${!p.isAlive ? 'dead' : ''} ${isSelectedTarget ? 'target-locked' : ''} ${p.id === activePlayer.id ? 'active-turn' : ''}">
+            <img src="${p.avatar}" />
+            <div class="opp-detail">
+              <div class="opp-name">${teamTag} <span class="lv-pill">Lv.${p.level}</span> ${p.name} ${statusBadges} ${isSelectedTarget ? '<span class="aim-badge">🎯</span>' : ''}</div>
+              <div class="hp-bar-track"><div class="hp-bar-fill" style="width:${hpPct}%"></div></div>
+              <div class="opp-nums">❤️ ${p.hp}/${p.maxHp} ｜ 💧 ${p.mp} ｜ 🪙 ${p.gold}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 3. PVE 野怪獎勵關卡首領橫幅
+      const pveBanner = document.getElementById('pveBossBanner');
+      if (me && me.pveEncounter) {
+        const pve = me.pveEncounter;
+        const bossPct = Math.max(0, Math.min(100, (pve.currentHp / pve.maxHp) * 100));
+        pveBanner.classList.remove('hidden');
+        pveBanner.innerHTML = `
+          <img src="${pve.boss.image}" class="pve-boss-img" />
+          <div class="pve-boss-info">
+            <div class="pve-title">👹 【野怪獎勵關卡】${pve.boss.name}（剩餘 <strong>${pve.turnsLeft}</strong> 回合 ｜ 聖遺物刷新率 25%！）</div>
+            <div class="hp-bar-track"><div class="hp-bar-fill boss-hp" style="width:${bossPct}%"></div></div>
+            <div class="pve-sub">首領 HP：${pve.currentHp} / ${pve.maxHp} ｜ 攻擊力：${pve.boss.atk} ｜ 擊殺獎勵：+${pve.boss.expReward} 經驗值</div>
+          </div>
+        `;
+      } else {
+        pveBanner.classList.add('hidden');
+      }
+
+      // 4. 中央祭壇
+      const comboZone = document.getElementById('comboDisplayZone');
+      const controlsBar = document.getElementById('actionControlsBar');
+
+      if (room.phase === 'DEFENSE' && room.pendingAttack) {
+        const atk = room.pendingAttack;
+        const atkCardsHtml = atk.combo.cards.map(c => renderMiniCardHtml(c)).join('<span class="chain-link">⛓️</span>');
+        comboZone.innerHTML = `
+          <div class="incoming-banner">
+            ⚠️ <strong>${atk.attackerName}</strong> 正在對 <strong>${atk.targetName}</strong> 發動總威力 <span class="dmg-num">${atk.combo.totalPower}</span> 的攻勢！
+          </div>
+          <div class="combo-cards-row">${atkCardsHtml}</div>
+        `;
+        if (isDefending) {
+          const defCards = selectedCardUids.map(uid => me.hand.find(c => c.uid === uid)).filter(Boolean);
+          const totalBlock = defCards.reduce((sum, c) => sum + (c.power || 0), 0);
+          controlsBar.innerHTML = `<button onclick="confirmDefense()" class="btn-brass-primary">🛡️ 確認展開防禦（基礎格擋 ${totalBlock} 點）</button>`;
+        } else {
+          controlsBar.innerHTML = `<span class="waiting-note">等待目標部署防禦裝備...</span>`;
+        }
+      } else if (isMyTurn) {
+        const chosenCards = selectedCardUids.map(uid => me.hand.find(c => c.uid === uid)).filter(Boolean);
+        if (chosenCards.length > 0) {
+          const preview = previewComboStats(chosenCards);
+          const cardsHtml = chosenCards.map(c => renderMiniCardHtml(c)).join('<span class="chain-link">⛓️</span>');
+          const firstCard = chosenCards[0];
+          const actionLabel = firstCard.isRelicCard
+            ? `🏺 裝備唯一聖遺物《${firstCard.name}》至右上角（耗魔 ${preview.mp}）`
+            : firstCard.type === 'EXP'
+              ? `📘 使用經驗流《${firstCard.name}》獲得 ${preview.power} 經驗值`
+              : `✨ 目標：<strong>${selectedTargetId === 'PVE_BOSS' ? '👹 野怪首領' : (room.players.find(p => p.id === selectedTargetId)?.name || '目標')}</strong> ｜ 預估數值：<span class="dmg-num">${preview.power}</span> ｜ 耗魔：💧 ${preview.mp}`;
+
+          comboZone.innerHTML = `
+            <div class="combo-summary">${actionLabel}</div>
+            <div class="combo-cards-row">${cardsHtml}</div>
+          `;
+          controlsBar.innerHTML = `
+            <button onclick="confirmPlayCombo()" class="btn-brass-primary">🔥 確認施放出牌</button>
+            <button onclick="selectedCardUids=[]; renderArena();" class="btn-parchment">重選卡牌</button>
+          `;
+        } else {
+          comboZone.innerHTML = `<p class="altar-guide">${me?.pveEncounter ? '👹 你正處於野怪獎勵關卡！抽牌聖遺物刷新率已提升至 25%，請打出攻擊牌在限時內擊殺首領！' : '點擊下方手牌選擇主攻卡（可疊加強化卡）、經驗流卡牌或唯一聖遺物卡；新手可點擊右上角「📘 新手教冊」。'}</p>`;
+          controlsBar.innerHTML = `<button onclick="triggerMeditate()" class="btn-parchment">🧘 深淵冥想（+5 MP 並重抽手牌）</button>`;
+        }
+      } else {
+        comboZone.innerHTML = `<p class="altar-guide">正在觀察 <strong>${activePlayer.name}</strong> 的探窟行動...</p>`;
+        controlsBar.innerHTML = '';
+      }
+
+      // 5. 本地玩家狀態（含 Lv 等級、經驗條與金幣）與手牌
+      if (me) {
+        document.getElementById('localPlayerStats').innerHTML = `
+          <span class="vital-badge lv">⭐ Lv.${me.level} (${me.exp}/${me.nextLevelExp} EXP)</span>
+          <span class="vital-badge hp">❤️ 生命 ${me.hp} / ${me.maxHp}</span>
+          <span class="vital-badge mp">💧 魔力 ${me.mp} / ${me.maxMp}</span>
+          <span class="vital-badge gp">🪙 金幣 ${me.gold}</span>
+        `;
+
+        const handContainer = document.getElementById('localPlayerHand');
+        const hasMainAttack = selectedCardUids.length > 0 && ['WEAPON', 'MAGIC'].includes(me.hand.find(c => c.uid === selectedCardUids[0])?.type);
+
+        handContainer.innerHTML = me.hand.map(card => {
+          const isSelected = selectedCardUids.includes(card.uid);
+          const canStackHighlight = isMyTurn && hasMainAttack && card.type === 'STACK' && !isSelected;
+          const canDefHighlight = isDefending && card.type === 'ARMOR' && !isSelected;
+          const relicClass = card.isRelicCard ? 'relic-unique-card' : '';
+
+          return `
+            <div onclick="toggleSelectCard('${card.uid}')"
+                 onmouseenter="showCardPreviewByUid('${card.uid}')"
+                 onmouseleave="hideCardPreview()"
+                 class="relic-card rarity-border-${(card.rarity || 'n').toLowerCase()} ${relicClass} ${isSelected ? 'selected' : ''} ${(canStackHighlight || canDefHighlight) ? 'can-stack-glow' : ''}">
+              <div class="rc-top">
+                <span class="rarity-pill-${(card.rarity || 'n').toLowerCase()}">${card.isRelicCard ? '唯一聖遺物' : card.rarity}</span>
+                <span class="rc-mp">💧${card.costMP}</span>
+              </div>
+              <div class="rc-art" style="background-image: url('${card.image}')"></div>
+              <div class="rc-name">${card.name}</div>
+              <div class="rc-power">${card.isRelicCard ? '🏺 常駐裝備' : (card.mult > 1 ? `×${card.mult} 倍` : `${(card.atk ?? 0)} 點`)}</div>
+              <div class="rc-tag">${card.shortTag}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 6. 右側即時日誌
+      const logList = document.getElementById('battleLogList');
+      logList.innerHTML = (room.battleLogs || []).slice(0, 30).map(log => `
+        <div class="chronicle-item log-${log.category}">
+          <span class="c-time">[R${log.round}]</span> ${log.message}
+        </div>
+      `).join('');
+    }
+
+    function renderMiniCardHtml(card) {
+      return `
+        <div class="mini-altar-card rarity-border-${(card.rarity || 'n').toLowerCase()}">
+          <div class="mini-art" style="background-image: url('${card.image}')"></div>
+          <div class="mini-name">${card.name}</div>
+          <div class="mini-val">${card.isRelicCard ? '🏺聖遺物' : (card.mult > 1 ? `×${card.mult}` : `+${(card.atk ?? 0)}`)}</div>
+        </div>
+      `;
+    }
+
+    function translateType(type) {
+      const map = { WEAPON: '武裝', MAGIC: '術式', STACK: '疊加', ARMOR: '防具', HEAL: '治癒', MIRACLE: '奇蹟', EXP: '經驗流', RELIC: '唯一聖遺物' };
+      return map[type] || type;
+    }
+
+    socket.on('roomJoined', ({ room, playerId }) => { myId = playerId; showScreen('screenLobby'); renderLobby(room); });
+    socket.on('roomUpdated', (room) => renderLobby(room));
+    socket.on('errorMsg', (msg) => showToast(msg));
+    socket.on('kickedFromRoom', (msg) => { alert(msg); location.reload(); });
+    socket.on('gameStarted', ({ room }) => { currentRoom = room; selectedCardUids = []; showScreen('screenArena'); renderArena(); });
+    socket.on('gameStateUpdated', ({ room }) => { currentRoom = room; renderArena(); });
+    
+    socket.on('attackIncoming', ({ room, pendingAttack }) => {
+      currentRoom = room;
+      selectedCardUids = [];
+      const elemMap = { FIRE: 'fire', ICE: 'ice', THUNDER: 'thunder', DARK: 'dark', LIGHT: 'heal' };
+      const vfxTheme = elemMap[pendingAttack?.combo?.element] || 'fire';
+      triggerBattleVfx({
+        text: `⚡ ${pendingAttack?.attackerName} 施展 ${pendingAttack?.combo?.totalPower} 威力攻勢！`,
+        theme: vfxTheme,
+        shake: true,
+        sfx: 'slash'
+      });
+      renderArena();
+    });
+
+    socket.on('combatResolved', ({ room, finalDamage, dodged, reflectedDmg }) => {
+      currentRoom = room;
+      if (dodged) {
+        triggerBattleVfx({ text: '💨 幻影瞬步・完全閃避！', theme: 'ice', shake: false, sfx: 'shield' });
+      } else if (reflectedDmg > 0) {
+        triggerBattleVfx({ text: `🪞 鏡像反彈 -${reflectedDmg} HP！`, theme: 'dark', shake: true, sfx: 'damage' });
+      } else if (finalDamage > 0) {
+        triggerBattleVfx({ text: `💥 命中爆發 -${finalDamage} HP！`, theme: 'fire', shake: true, sfx: 'damage' });
+      } else {
+        triggerBattleVfx({ text: '🛡️ 聖殿壁壘・完全格擋！', theme: 'ice', shake: false, sfx: 'shield' });
+      }
+      renderArena();
+    });
+    socket.on('gameEnded', ({ room, winnerName }) => {
+      currentRoom = room;
+      renderArena();
+      setTimeout(() => alert(`🏆 深淵探窟對決結束！勝利者：${winnerName}`), 400);
+    });
+  </script>
+  <script src="/js/aaa-engine.js"></script>
+  <script src="/js/rpg-audio.js"></script>
+  <script src="/js/combat-callout.js"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+

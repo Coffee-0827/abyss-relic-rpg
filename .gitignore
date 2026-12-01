@@ -1,0 +1,8 @@
+node_modules/
+.env
+.DS_Store
+patch_*.js
+fix_*.js
+optimize_*.js
+lock_*.js
+prepare_cloud.js
